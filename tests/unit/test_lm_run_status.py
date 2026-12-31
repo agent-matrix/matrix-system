@@ -1,4 +1,5 @@
 import json
+import logging
 import os
 from pathlib import Path
 from unittest.mock import Mock
@@ -51,6 +52,21 @@ def test_one_cli_read_no_installer_or_submit(profile, monkeypatch):
     assert "token" not in result.output and "local-only" not in result.output
     assert len(calls) == 1 and profile.client.is_closed
     spawn.assert_not_called()
+
+
+def test_status_stdout_is_one_json_document(profile, monkeypatch):
+    # Model a fresh CLI process. Pytest's handlers otherwise hide basicConfig output.
+    root = logging.getLogger()
+    monkeypatch.setattr(root, "handlers", [])
+    monkeypatch.setattr(root, "level", logging.WARNING)
+    completed = dict(PENDING, stage="completed", verification=PASS)
+    profile.client = httpx.Client(
+        transport=httpx.MockTransport(lambda req: httpx.Response(200, json=completed))
+    )
+    monkeypatch.setattr(main, "MatrixClient", lambda config: profile)
+    result = CliRunner().invoke(main.app, ["run-status", "job1"])
+    assert result.exit_code == 0, (result.exception, result.output)
+    assert json.loads(result.stdout) == project(completed, "job1")
 
 
 @pytest.mark.parametrize("endpoint", ["", "http://os.invalid", "https://u@os.invalid", "https://os.invalid/?x=y"])

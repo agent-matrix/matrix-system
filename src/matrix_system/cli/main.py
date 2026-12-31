@@ -5,6 +5,8 @@ This module provides the command-line interface for interacting
 with Matrix System services using Typer.
 """
 
+import sys
+from contextlib import redirect_stdout
 from typing import Optional
 
 import typer
@@ -39,6 +41,7 @@ def version_callback(value: bool) -> None:
 
 @app.callback()
 def main(
+    ctx: typer.Context,
     version: Optional[bool] = typer.Option(
         None,
         "--version",
@@ -63,11 +66,17 @@ def main(
     Matrix System CLI - Interact with the Agent-Matrix ecosystem.
 
     Args:
+        ctx: CLI invocation context
         version: Show version and exit
         log_level: Logging level
         json_logs: Enable JSON log format
     """
-    setup_logging(log_level=log_level, json_format=json_logs)
+    if ctx.invoked_subcommand == "run-status":
+        # Bind the log handler to stderr so stdout carries only the status JSON.
+        with redirect_stdout(sys.stderr):
+            setup_logging(log_level=log_level, json_format=json_logs)
+    else:
+        setup_logging(log_level=log_level, json_format=json_logs)
 
 
 @app.command()
