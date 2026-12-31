@@ -206,6 +206,31 @@ def proposals(
     console.print("[dim]Note: This is a placeholder. Implement API integration.[/dim]")
 
 
+@app.command("run-status")
+def run_status(
+    run_id: str = typer.Argument(..., help="Logical OS run identifier"),
+    release: bool = typer.Option(False, "--release", help="Decode optional catalog evidence"),
+) -> None:
+    """Read one OS status without starting a workflow or installing anything."""
+    import json
+
+    import httpx
+
+    from matrix_system.api.run_status import read_status
+
+    try:
+        with MatrixClient(config=get_config()) as client:
+            result = read_status(client, run_id, release=release)
+    except (ValueError, httpx.HTTPError, RecursionError):
+        typer.echo("Run status unavailable. Check the authenticated OS read profile.", err=True)
+        raise typer.Exit(2) from None
+    typer.echo(json.dumps(result, sort_keys=True))
+    if (result["os_stage"], result["worker"], result["reported_verification"]) != (
+        "completed", "completed", "pass"
+    ):
+        raise typer.Exit(1)
+
+
 def cli_main() -> None:
     """Entrypoint for the CLI."""
     app()
